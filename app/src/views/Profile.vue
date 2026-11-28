@@ -48,9 +48,9 @@
         {{ $t('subTitle.role') }},
         <a
           :href="
-            locale === 'en'
-              ? 'https://github.com/codeacme17/examor/blob/main/docs/en-role.md'
-              : 'https://github.com/codeacme17/examor/blob/main/docs/zh-role.md'
+            locale === 'zh-CN'
+              ? 'https://github.com/codeacme17/examor/blob/main/docs/zh-role.md'
+              : 'https://github.com/codeacme17/examor/blob/main/docs/en-role.md'
           "
           target="_blank"
         >
@@ -83,8 +83,8 @@
         variant="default-filled"
       >
         <t-radio-button value="OpenAI">OpenAI</t-radio-button>
-        <t-radio-button value="Azure">Azure</t-radio-button>
         <t-radio-button value="Anthropic">Anthropic</t-radio-button>
+        <t-radio-button value="Gemini">Gemini</t-radio-button>
       </t-radio-group>
 
       <!---------- Keys ---------->
@@ -95,25 +95,25 @@
         <OpenaiIcon width="30" class="mb-auto mt-4 mr-4" />
 
         <div style="flex: 1">
-          <v-select
+          <v-combobox
             v-model="formData.openaiModel.value"
             class="mt-3"
-            label="MODEL"
+            :label="$t('label.modelName')"
             variant="outlined"
             density="compact"
+            :items="['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.1-terra']"
             :base-color="formData.openaiModel.error ? orangeBgColor : ''"
             :color="formData.openaiModel.error ? orangeBgColor : ''"
-            :items="['gpt-3.5-turbo', 'gpt-4', 'gpt-4-1106-preview']"
           />
 
           <!-- OpenAI API KEY -->
           <v-text-field
             v-model="formData.openaiKey.value"
             class="mt-3"
-            label="KEY"
+            :label="$t('label.apiKey')"
             variant="outlined"
             density="compact"
-            :counter="51"
+            :counter="512"
             :append-inner-icon="
               formData.openaiKey.show ? 'mdi-eye' : 'mdi-eye-off'
             "
@@ -131,7 +131,7 @@
           <v-text-field
             v-model="formData.openaiOrganization.value"
             class="mt-3"
-            label="ORGANIZATION"
+            :label="$t('label.organization')"
             variant="outlined"
             density="compact"
             :counter="28"
@@ -159,7 +159,7 @@
           <v-text-field
             v-model="formData.openaiBase.value"
             class="mt-3"
-            label="API_BASE"
+            :label="$t('label.apiBase')"
             variant="outlined"
             density="compact"
             :base-color="
@@ -173,7 +173,7 @@
           <v-text-field
             v-model="formData.openaiProxy.value"
             class="mt-3"
-            label="PROXY"
+            :label="$t('label.proxy')"
             variant="outlined"
             density="compact"
             :base-color="
@@ -196,7 +196,7 @@
           <v-text-field
             v-model="formData.azureKey.value"
             class="mt-3"
-            label="KEY"
+            :label="$t('label.apiKey')"
             variant="outlined"
             density="compact"
             :counter="32"
@@ -216,7 +216,7 @@
           <v-text-field
             v-model="formData.openaiVersion.value"
             class="mt-3"
-            label="VERSION"
+            :label="$t('label.apiVersion')"
             variant="outlined"
             density="compact"
             :base-color="
@@ -230,7 +230,7 @@
           <v-text-field
             v-model="formData.azureBase.value"
             class="mt-3"
-            label="API_BASE"
+            :label="$t('label.apiBase')"
             variant="outlined"
             density="compact"
             :base-color="
@@ -242,7 +242,7 @@
           <v-text-field
             v-model="formData.deploymentName.value"
             class="mt-3"
-            label="DEPLOYMENT_NAME"
+            :label="$t('label.deploymentName')"
             variant="outlined"
             density="compact"
             :base-color="
@@ -265,7 +265,7 @@
           <v-text-field
             v-model="formData.anthropicKey.value"
             class="mt-3"
-            label="KEY"
+            :label="$t('label.apiKey')"
             variant="outlined"
             density="compact"
             :counter="32"
@@ -285,23 +285,22 @@
           />
 
           <!-- Anthropic Model -->
-          <v-select
+          <v-combobox
             v-model="formData.anthropicModel.value"
             class="mt-3"
-            label="MODEL"
+            :label="$t('label.modelName')"
             variant="outlined"
             density="compact"
-            :disabled="true"
+            :items="['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']"
             :base-color="formData.anthropicModel.error ? orangeBgColor : ''"
             :color="formData.anthropicModel.error ? orangeBgColor : ''"
-            :items="['claude-2']"
           />
 
           <!-- Anthropic version -->
           <v-text-field
             v-model="formData.anthropicVersion.value"
             class="mt-3"
-            label="VERSION"
+            :label="$t('label.apiVersion')"
             variant="outlined"
             density="compact"
             :disabled="true"
@@ -315,12 +314,38 @@
         </div>
       </div>
 
+      <div v-if="formData.currentModel.value === 'Gemini'" class="d-flex">
+        <div style="flex: 1">
+          <v-combobox
+            v-model="formData.geminiModel.value"
+            class="mt-3"
+            :label="$t('label.modelName')"
+            variant="outlined"
+            density="compact"
+            :items="['gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-4-neon']"
+            :error="formData.geminiModel.error"
+          />
+          <v-text-field
+            v-model="formData.geminiKey.value"
+            class="mt-3"
+            :label="$t('label.apiKey')"
+            variant="outlined"
+            density="compact"
+            :counter="512"
+            :append-inner-icon="formData.geminiKey.show ? 'mdi-eye' : 'mdi-eye-off'"
+            :type="formData.geminiKey.show ? 'text' : 'password'"
+            :error="formData.geminiKey.error"
+            @click:append-inner="formData.geminiKey.show = !formData.geminiKey.show"
+          />
+        </div>
+      </div>
+
       <!-- Notion -->
       <div class="d-flex mt-3">
         <NotionIcon width="30" class="mb-5 mr-4" />
         <v-text-field
           v-model="formData.notionKey.value"
-          label="KEY"
+          :label="$t('label.apiKey')"
           variant="outlined"
           density="compact"
           :append-inner-icon="
@@ -396,7 +421,7 @@ const isFormError = computed(() => {
 
 // Valid key length
 const validFieldLength = (key: ProfileKey, length: number) => {
-  if (formData[key].value && (formData[key].value as string).length !== length)
+  if (formData[key].value && formData[key].value.length > length)
     formData[key].error = true
   else formData[key].error = false
 }
@@ -405,9 +430,14 @@ watchDeep(formData, () => {
   // If change any form data, set isUpdatedFormData to true
   isUpdatedFormData.value = true
 
-  validFieldLength('openaiKey', 51) // Valid openai key length
-  validFieldLength('openaiOrganization', 28) // Valid openai organization length
-  validFieldLength('azureKey', 32) // Valid azure key length
+  validFieldLength('openaiKey', 512)
+  validFieldLength('anthropicKey', 512)
+  validFieldLength('geminiKey', 512)
+  validFieldLength('openaiModel', 128)
+  validFieldLength('anthropicModel', 128)
+  validFieldLength('geminiModel', 128)
+  validFieldLength('openaiOrganization', 50)
+  validFieldLength('azureKey', 100)
 
   if (formData.notionKey) PROFILE_STORE.profile.notionKey.error = false
 })

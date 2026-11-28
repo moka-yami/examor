@@ -1,4 +1,5 @@
 import { MessagePlugin, type UploadFile } from 'tdesign-vue-next'
+import i18n from '@/plugins/i18n'
 
 const MIME = {
   MARKDOWN: 'text/markdown',
@@ -14,10 +15,8 @@ const MIME = {
  * @returns Returns true if the file type is valid, otherwise returns false.
  */
 export const detectLegalFile = (file: UploadFile): boolean => {
-  if (!isValidMarkdownFile(file)) {
-    MessagePlugin.warning(
-      `The type of file '${file.name}' is wrong, Only "Markdown" type files are allowed to be uploaded`
-    )
+  if (!isValidDocumentFile(file)) {
+    MessagePlugin.warning(i18n.global.t('message.uploadMarkdownOnly'))
     return false
   } else return true
 }
@@ -28,10 +27,9 @@ export const detectLegalFile = (file: UploadFile): boolean => {
  * @param file - The file to check.
  * @returns Returns true if the file is a valid Markdown file, otherwise false.
  */
-const isValidMarkdownFile = (file: UploadFile): boolean => {
-  const { name, type } = file
-  if (!name!.endsWith('.md')) return false
-  return true
+const isValidDocumentFile = (file: UploadFile): boolean => {
+  const { name } = file
+  return typeof name === 'string' && /\.(md|pdf)$/i.test(name)
 
   // dont delete ---
   // if (

@@ -5,16 +5,12 @@
       <v-tab
         value="lastAnswer"
         :loading="getLALoading"
-        :disabled="!isFinishExaming"
+        @click="loadHistory()"
       >
         <v-icon icon="mdi-clipboard-text-clock" class="mr-2" />
         {{ $t('label.lastRecord') }}
       </v-tab>
-      <v-tab
-        value="document"
-        :loading="getDocumentLoading"
-        :disabled="!isFinishExaming"
-      >
+      <v-tab value="document" :loading="getDocumentLoading">
         <v-icon icon="mdi-notebook-heart" class="mr-2" />
         {{ $t('label.document') }}
       </v-tab>
@@ -70,6 +66,12 @@
       />
 
       <!-- Examine block -->
+      <v-alert v-if="errorMessage && !isShowExamine" type="error" class="mb-3">
+        {{ errorMessage }}
+        <v-btn variant="text" size="small" @click="checkLastAnswer">
+          {{ $t('label.lastRecord') }}
+        </v-btn>
+      </v-alert>
       <Transition name="scroll-x-reverse-transition">
         <v-card
           v-if="isShowExamine"
@@ -85,7 +87,7 @@
           </h3>
           <v-divider></v-divider>
           <div
-            v-html="toMarkdown(errorMessage || currentData.examine)"
+            v-html="toMarkdown(errorMessage || (isExaming ? streamingFeedback : currentData.examine))"
             class="show-markdown-box"
             :style="fontColor"
           />
@@ -107,27 +109,53 @@
 
     <!-- Last answer tab connent -->
     <section v-show="currentTab === 'lastAnswer'">
+      <v-alert v-if="historyError" type="error" class="mb-3">
+        {{ $t('message.historyLoadFailed') }}
+        <v-btn variant="text" size="small" @click="loadHistory()">{{ $t('label.retry') }}</v-btn>
+      </v-alert>
       <v-card
-        v-if="lastAnswer && lastExamine"
-        class="pa-5"
+        v-for="(record, index) in history"
+        :key="record.id ?? `legacy-${index}`"
+        class="pa-5 mb-3"
         :elevation="0"
         :color="defaultBgColor"
       >
+        <div class="text-medium-emphasis mb-2">
+          <span v-if="record.answered_at">{{ record.answered_at.replace('T', ' ') }}</span>
+          <span v-else>{{ $t('label.legacyRecord') }}</span>
+          <span v-if="record.score !== null"> · {{ $t('label.recordScore', { score: record.score }) }}</span>
+        </div>
         <h4>{{ $t('title.lastAnswer') }}</h4>
-        <div v-html="toMarkdown(lastAnswer)" class="show-markdown-box" />
+        <div v-html="toMarkdown(record.answer || '')" class="show-markdown-box" />
         <v-divider class="mb-5"></v-divider>
         <h4>{{ $t('title.lastExamine') }}</h4>
-        <div v-html="toMarkdown(lastExamine)" class="show-markdown-box" />
+        <div v-html="toMarkdown(record.feedback || '')" class="show-markdown-box" />
       </v-card>
-
-      <div v-else class="text-disabled" style="user-select: none">
+      <v-btn v-if="historyHasMore" :loading="getLALoading" @click="loadHistory(true)">{{ $t('label.loadMore') }}</v-btn>
+      <div v-if="!history.length && !historyError && !getLALoading" class="text-disabled" style="user-select: none">
         <h4 class="mt-10 ml-6">{{ $t('hint.lastRecord') }}</h4>
       </div>
     </section>
 
     <!-- Document refrence tab connent -->
     <section v-show="currentTab === 'document'">
-      <v-card :elevation="0" :color="defaultBgColor">
+      <v-btn-toggle v-if="source.hasPdf" v-model="documentMode" mandatory class="mb-3">
+        <v-btn value="text">{{ $t('label.sourceText') }}</v-btn>
+        <v-btn value="pdf">{{ $t('label.sourcePdf') }}</v-btn>
+      </v-btn-toggle>
+      <p v-if="source.hasPdf && documentMode === 'pdf'" class="mb-2">
+        {{ $t('hint.sourcePages', { start: source.pageStart, end: source.pageEnd }) }}
+      </p>
+      <iframe
+        v-if="source.hasPdf && documentMode === 'pdf'"
+        :src="`/api/question/${props.id}/source.pdf#page=${source.pageStart || 1}`"
+        :title="$t('label.sourcePdf')"
+        style="width: 100%; height: 70vh; border: 0"
+      />
+      <p v-if="source.sourceType === 'pdf' && !source.hasPdf" class="mb-2 text-disabled">
+        {{ $t('hint.pdfUnavailable') }}
+      </p>
+      <v-card v-if="documentMode === 'text' || !source.hasPdf" :elevation="0" :color="defaultBgColor">
         <div v-html="toMarkdown(document_content)" class="show-markdown-box" />
       </v-card>
     </section>
@@ -148,7 +176,7 @@ import { useFetch, useListState } from '@/hooks'
 import { QUESTION_API, PROFILE_API } from '@/apis'
 import { useProfileStore } from '@/store'
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const props = defineProps<{
   id: string
   questionContent: string
@@ -187,6 +215,7 @@ const isShowExamine = ref(false) // flag to show examing block
 const isExaming = ref(false) // flag to gpt examing state
 const isFinishExaming = ref(false) // flag to is gpt finish examine
 const errorMessage = ref('')
+const streamingFeedback = ref('')
 const [checkLlmApiState, checkKeyLoading] = useFetch(
   PROFILE_API.checkLlmApiState
 )
@@ -198,68 +227,112 @@ const handleSubmit = async () => {
   if (!currentData.value.answer.trim()) return
 
   isShowExamine.value = true
-  await fetchExaming()
+  try {
+    await fetchExaming()
+  } catch {
+    currentData.value.examine = ''
+    errorMessage.value = t('message.evaluationFailed')
+    isShowExamine.value = false
+    return
+  }
   isFinishExaming.value = true
+  await loadHistory()
 
-  if (isThereErrorReported()) return
   finishedList.value.add(props.id)
   pendingList.value.delete(props.id)
 }
 const fetchExaming = async () => {
   isExaming.value = true
-  const response = await QUESTION_API.examingAnswer({
-    id: props.id,
-    language: locale.value,
-    answer: currentData.value.answer,
-  })
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) {
-      isExaming.value = false
-      break
-    }
-    scrollToPageBottom()
-    console.log(decoder.decode(value))
-    currentData.value.examine += decoder.decode(value)
-  }
-}
-const isThereErrorReported = () => {
-  if (
-    currentData.value.examine.includes('Score') ||
-    currentData.value.examine.includes('Detect') ||
-    currentData.value.examine.includes('Correct Answer') ||
-    currentData.value.examine.includes('得分') ||
-    currentData.value.examine.includes('检测') ||
-    currentData.value.examine.includes('正确答案')
-  )
-    return false
+  errorMessage.value = ''
   currentData.value.examine = ''
-  return true
+  streamingFeedback.value = ''
+  try {
+    const response = await QUESTION_API.examingAnswer({
+      id: props.id,
+      language: locale.value,
+      answer: currentData.value.answer,
+    })
+    if (!response.ok || !response.body) throw new Error('Answer evaluation failed')
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let complete = false
+    const processLine = (line: string) => {
+      if (!line || complete) throw new Error('Invalid evaluation stream')
+      const event = JSON.parse(line)
+      if (event.type === 'text' && typeof event.text === 'string') {
+        streamingFeedback.value += event.text
+        scrollToPageBottom()
+      } else if (event.type === 'complete') {
+        complete = true
+      } else {
+        throw new Error('Evaluation could not be saved; please retry')
+      }
+    }
+    while (true) {
+      const { value, done } = await reader.read()
+      buffer += decoder.decode(value, { stream: !done })
+      let newline = buffer.indexOf('\n')
+      while (newline !== -1) {
+        processLine(buffer.slice(0, newline))
+        buffer = buffer.slice(newline + 1)
+        newline = buffer.indexOf('\n')
+      }
+      if (done) break
+    }
+    if (buffer || !complete) throw new Error('Evaluation stream ended before confirmation')
+    currentData.value.examine = streamingFeedback.value
+  } finally {
+    isExaming.value = false
+    streamingFeedback.value = ''
+  }
 }
 
 // Get last answer data
-const lastAnswer = ref('')
-const lastExamine = ref('')
-const [getLastAnswer, getLALoading] = useFetch(QUESTION_API.getLastAnswer)
-const handleGetLastAnswer = async () => {
-  if (!currentData.value.lastRecord && !currentData.value.examine) {
-    const res = await getLastAnswer(props.id)
-    currentData.value.lastRecord = res.data
+type HistoryRecord = { id: number | null; answer: string; feedback: string; score: number | null; answered_at: string | null }
+const history = ref<HistoryRecord[]>([])
+const historyHasMore = ref(false)
+const historyError = ref(false)
+const getLALoading = ref(false)
+let historyRequest = 0
+const checkLastAnswer = async () => {
+  currentTab.value = 'lastAnswer'
+  await loadHistory()
+}
+const loadHistory = async (append = false) => {
+  const id = props.id
+  const request = ++historyRequest
+  const offset = append ? history.value.length : 0
+  getLALoading.value = true
+  historyError.value = false
+  try {
+    const res = await QUESTION_API.getAnswerHistory({ id, offset })
+    if (id !== props.id || request !== historyRequest) return
+    if (res.code !== 0 || !Array.isArray(res.data?.records)) throw new Error('History request failed')
+    history.value = append ? [...history.value, ...res.data.records] : res.data.records
+    historyHasMore.value = res.data.has_more
+  } catch {
+    if (id === props.id && request === historyRequest) historyError.value = true
+  } finally {
+    if (request === historyRequest) getLALoading.value = false
   }
-  if (!currentData.value.lastRecord) return
-  const chunks = currentData.value.lastRecord.split('|||')
-  lastAnswer.value = chunks[0]
-  lastExamine.value = chunks[1]
 }
 
 // Get document content
 const document_content = ref('')
-const [getDocument, getDocumentLoading] = useFetch(QUESTION_API.getDocument)
+const documentMode = ref('text')
+const source = ref<{ hasPdf: boolean; sourceType: string | null; pageStart: number | null; pageEnd: number | null }>({ hasPdf: false, sourceType: null, pageStart: null, pageEnd: null })
+const [getDocument, getDocumentLoading] = useFetch(QUESTION_API.getSource)
 const handleGetDocument = async () => {
-  const { data } = await getDocument(props.id)
-  document_content.value = data
+  const id = props.id
+  try {
+    const res = await getDocument(id)
+    if (id !== props.id || res.code !== 0) return
+    document_content.value = res.data.text
+    source.value = { hasPdf: res.data.has_pdf, sourceType: res.data.source_type, pageStart: res.data.page_start, pageEnd: res.data.page_end }
+  } catch {
+    return
+  }
 }
 
 const options = ref<string[]>([])
@@ -284,8 +357,17 @@ const splitQuestionToOptions = () => {
 watch(
   () => props.id,
   async () => {
-    await handleGetLastAnswer()
-    await handleGetDocument()
+    history.value = []
+    historyHasMore.value = false
+    historyError.value = false
+    document_content.value = ''
+    source.value = { hasPdf: false, sourceType: null, pageStart: null, pageEnd: null }
+    documentMode.value = 'text'
+    options.value = []
+    isShowExamine.value = !!currentData.value.examine
+    isFinishExaming.value = !!currentData.value.examine
+    errorMessage.value = ''
+    await Promise.all([loadHistory(), handleGetDocument()])
 
     if (props.questionType === 'choice') splitQuestionToOptions()
 

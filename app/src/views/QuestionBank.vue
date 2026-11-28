@@ -7,9 +7,9 @@
       {{ $t('subTitle.questionBank') }}, {{ $t('hint.welcomeTo') }}
       <a
         :href="
-          locale === 'en'
-            ? 'https://github.com/codeacme17/examor/blob/main/docs/contribute/en-bank.md'
-            : 'https://github.com/codeacme17/examor/blob/main/docs/contribute/zh-bank.md'
+          locale === 'zh-CN'
+            ? 'https://github.com/codeacme17/examor/blob/main/docs/contribute/zh-bank.md'
+            : 'https://github.com/codeacme17/examor/blob/main/docs/contribute/en-bank.md'
         "
         target="_blank"
       >
@@ -17,6 +17,10 @@
         <v-icon icon="mdi-open-in-new" style="font-size: 16px" />
       </a>
     </h5>
+
+    <v-alert v-if="locale === 'ko-KR'" type="info" density="compact" class="mt-3">
+      {{ $t('hint.bankEnglishFallback') }}
+    </v-alert>
 
     <v-divider class="mt-8"></v-divider>
 

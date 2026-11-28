@@ -1,0 +1,7 @@
+services:
+  database:
+    volumes:
+      - examor_mysql_data:/var/lib/mysql
+
+volumes:
+  examor_mysql_data:

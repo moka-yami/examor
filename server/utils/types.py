@@ -18,6 +18,8 @@ class Profile(BaseModel):
     anthropicModel: str = ""
     anthropicKey: str = ""
     anthropicVersion = ""
+    geminiModel: str = "gemini-4-hydrogen"
+    geminiKey: str = ""
     notionKey: str = ""
     proxy: str = ""
 

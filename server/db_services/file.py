@@ -1,6 +1,40 @@
 from db_services.MySQLHandler import MySQLHandler
 
 
+def save_pdf_original(file_id: int, content: bytes):
+    db = MySQLHandler()
+    cursor = None
+    try:
+        db.connect_to_mysql()
+        cursor = db.conn.cursor(prepared=True)
+        cursor.execute(
+            'INSERT INTO t_pdf_original (file_id, content) VALUES (%s, %s)',
+            (file_id, content),
+        )
+        db.conn.commit()
+    except BaseException:
+        db._rollback()
+        raise
+    finally:
+        try:
+            if cursor is not None:
+                cursor.close()
+        finally:
+            db.disconnect_from_mysql()
+
+
+def get_pdf_original(file_id: int):
+    return MySQLHandler().execute_query(
+        'SELECT content FROM t_pdf_original WHERE file_id = %s', (file_id,), single=True,
+    )
+
+
+def has_pdf_original(file_id: int):
+    return bool(MySQLHandler().execute_query(
+        'SELECT file_id FROM t_pdf_original WHERE file_id = %s', (file_id,), single=True,
+    ))
+
+
 def add_file_to_db(
     note_id: int,
     filename: str,

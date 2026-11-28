@@ -1,5 +1,6 @@
 import os
 import datetime
+from mysql.connector.constants import ClientFlag
 
 from db_services.MySQLHandler import MySQLHandler
 
@@ -12,6 +13,21 @@ def get_question_by_id(id: int):
             """
     data = (id, )
     return MySQLHandler().execute_query(query, data, single=True)
+
+
+def get_latest_answer(id: int):
+    return MySQLHandler().execute_query(
+        'SELECT answer, feedback FROM t_answer_history WHERE question_id = %s ORDER BY answered_at DESC, id DESC LIMIT 1',
+        (id,), single=True,
+    )
+
+
+def get_answer_history(id: int, offset: int = 0, limit: int = 21):
+    return MySQLHandler().execute_query(
+        'SELECT id, answer, feedback, score, answered_at FROM t_answer_history '
+        'WHERE question_id = %s ORDER BY answered_at DESC, id DESC LIMIT %s OFFSET %s',
+        (id, limit, offset),
+    )
 
 
 def save_question_to_db(
@@ -36,16 +52,35 @@ def save_question_to_db(
 async def update_question_state(
     id: int,
     answer: str,
-    score: str,
+    feedback: str,
+    score: int,
     push_date: str
 ):
+    if type(score) is not int or not 0 <= score <= 10:
+        raise ValueError('Score must be an integer between 0 and 10')
     query = """
             UPDATE t_question
             SET last_answer = %s, progress = progress + %s, is_answered_today = %s, push_date = %s
             WHERE id = %s;
             """
-    data = (answer, score, "1", push_date, id, )
-    MySQLHandler().update_table_data(query, data)
+    data = (f"{answer} ||| {feedback}", score, "1", push_date, id, )
+    db = MySQLHandler()
+    db.config['client_flags'] = [ClientFlag.FOUND_ROWS]
+    try:
+        db.connect_to_mysql()
+        db.cursor.execute(query, data)
+        if db.cursor.rowcount != 1:
+            raise ValueError('Question no longer exists')
+        db.cursor.execute(
+            'INSERT INTO t_answer_history (question_id, answer, feedback, score) VALUES (%s, %s, %s, %s)',
+            (id, answer, feedback, score),
+        )
+        db.conn.commit()
+    except BaseException:
+        db._rollback()
+        raise
+    finally:
+        db.disconnect_from_mysql()
 
 
 def get_random_question_info():

@@ -1,18 +1,20 @@
+import asyncio
 import os
 import requests
+
+from .providers import generate_text
 
 
 def check_llm_api_state():
     """Check the status of the LLM API and distinguish payment types."""
+    if os.getenv("CURRENT_MODEL") != "Azure":
+        asyncio.run(generate_text("Reply with OK.", timeout=60))
+        os.environ["PAYMENT"] = "free"
+        return os.environ["PAYMENT"]
     response = _request_llm("hi", 1)
-    data = response.json()
-    headers = response.headers
-
-    if response.status_code != 200 and data["error"]:
-        error_message = data["error"]["message"]
-        raise Exception(f"Error: {error_message}")
-
-    return _differentiate_payment_types(headers)
+    if not response.ok:
+        raise RuntimeError(f"Azure API returned HTTP {response.status_code}")
+    return _differentiate_payment_types(response.headers)
 
 
 def _request_llm(
@@ -80,15 +82,15 @@ def _request_chat_azure(
         "Content-Type": "application/json",
     }
     data = {
-        "prompt": prompt,
+        "messages": [{"role": "user", "content": prompt}],
         "max_tokens": max_token
     }
 
     return requests.post(
-        f"{base}/openai/deployments/{deployment_name}/completions?api-version={version}",
+        f"{base.rstrip('/')}/openai/deployments/{deployment_name}/chat/completions?api-version={version}",
         headers=headers,
         json=data,
-        timeout=3000
+        timeout=60
     )
 
 

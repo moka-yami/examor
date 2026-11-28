@@ -57,7 +57,16 @@ async def add_note(
     uploadType: str = Form(),
     files: list[UploadFile] = File(default=None),
     notionId: str = Form(default=None),
+    questionCounts: list[int] = None,
 ):
+    if uploadType == 'files':
+        error = _validate_files(files)
+        if error:
+            return api_result.error(error)
+        error = _validate_counts(files, questionCounts)
+        if error:
+            return api_result.error(error)
+
     # Check for duplicate note names
     if (_dbs_.note.is_duplicate(noteName)):
         return api_result.error("The same note name cannot be created repeatedly")
@@ -69,7 +78,9 @@ async def add_note(
             noteName=noteName,
             noteId=_dbs_.note.get_inserted_note_id(noteName),
             questionType=questionType,
-            files=files
+            files=files,
+            questionCounts=questionCounts,
+            cleanup_empty_note=True
         )
 
     # Handle the 'notion' upload type
@@ -87,10 +98,18 @@ async def add_file(
     questionType: str = Form(),
     uploadType: str = Form(),
     files: list[UploadFile] = File(default=None),
-    notionId: str = Form(default=None)
+    notionId: str = Form(default=None),
+    questionCounts: list[int] = None,
 ):
     # Handle the 'files' upload type
     if uploadType == 'files':
+        error = _validate_files(files)
+        if error:
+            return api_result.error(error)
+        error = _validate_counts(files, questionCounts)
+        if error:
+            return api_result.error(error)
+
         # Check for duplicate file names in the same note
         for file in files:
             if (_dbs_.file.is_duplicate(noteId, file.filename)):
@@ -101,7 +120,8 @@ async def add_file(
             noteName=noteName,
             noteId=noteId,
             questionType=questionType,
-            files=files
+            files=files,
+            questionCounts=questionCounts,
         )
 
     # TODO notion databse
@@ -123,27 +143,55 @@ def update_note_icon(data: types.Icon):
     return api_result.success("Icon updated successfully")
 
 
-async def _handle_files_upload(language, noteName, noteId, questionType, files):
-    # Check if files are uploaded
+def _validate_files(files):
     if not files:
-        return api_result.error("At least one file must be uploaded")
+        return "At least one file must be uploaded"
 
-    # Check if more than three files are uploaded at once
     if len(files) > 3:
-        return api_result.error("You cannot upload more than three files at once")
+        return "You cannot upload more than three files at once"
 
+    names = []
+    for file in files:
+        name = file.filename
+        if not name or len(name) > 100 or '/' in name or '\\' in name:
+            return "Invalid file name"
+        if not name.lower().endswith(('.md', '.pdf')):
+            return "Only Markdown (.md) and PDF (.pdf) files are supported"
+        names.append(name)
+
+    if len(set(names)) != len(names):
+        return "The same file cannot be uploaded more than once"
+
+    return None
+
+
+def _validate_counts(files, counts):
+    if counts is not None and (len(counts) != len(files) or any(type(count) is not int or not 1 <= count <= 30 for count in counts)):
+        return 'Each file must have a question count between 1 and 30'
+    return None
+
+
+async def _handle_files_upload(language, noteName, noteId, questionType, files, cleanup_empty_note=False, questionCounts=None):
+    completed = False
     try:
         # Call the upload file function
-        await upload_file(
+        kwargs = dict(
             language=language,
             questionType=questionType,
             noteId=noteId,
             noteName=noteName,
-            files=files
+            files=files,
         )
-        return api_result.success("Files uploaded successfully")
+        if questionCounts is not None:
+            kwargs['questionCounts'] = questionCounts
+        results = await upload_file(**kwargs)
+        completed = True
+        return api_result.success({'files': results or []})
     except Exception as e:
-        return api_result.error(str(e))
+        return api_result.error(str(e), {'files': getattr(e, 'results', [])})
+    finally:
+        if cleanup_empty_note and not completed:
+            _dbs_.note.delete_note_if_empty(noteId)
 
 
 async def _handle_notion_upload(notionId):

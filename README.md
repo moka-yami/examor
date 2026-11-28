@@ -68,6 +68,10 @@ docker compose up
 
 Open `http://localhost:51818` in your browser to access Examor. (Due to optimization scheme for modules, it may be slow when loading the program or entering a certain page for the first time)
 
+The published app, API, and MySQL ports bind to `127.0.0.1` by default, so they are intended for access from this machine only. Existing containers retain their previous port bindings until they are recreated. Before recreating an existing database container, stop writes and follow the backup and restore verification procedure below; do not assume an anonymous volume will be reattached automatically.
+
+For MySQL backups and migration from the existing anonymous volume to an optional named volume, see [database persistence and migration](database/PERSISTENCE_KO.md). Existing data is not automatically transferred when switching volumes; backups may contain API keys.
+
 ## ✨ Features
 
 ### Generate Issues from Documentation

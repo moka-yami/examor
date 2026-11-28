@@ -7,19 +7,21 @@ services:
     depends_on:
       - server
     ports:
-      - '51818:51818'
+      - '127.0.0.1:51818:51818'
 
   server:
     build: ./server/
     restart: always
     depends_on:
       - database
+    environment:
+      EXAMOR_MCP_TOKEN: ${EXAMOR_MCP_TOKEN:-}
     ports:
-      - '51717:51717'
+      - '127.0.0.1:51717:51717'
 
   database:
     build: ./database/
     restart: always
     ports:
-      - '52020:3306'
+      - '127.0.0.1:52020:3306'
 

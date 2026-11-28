@@ -17,10 +17,10 @@
     </div>
 
     <div>
-      <h2 class="mb-4">WELCOME</h2>
-      <h4 class="mb-2">Hi I'm leyoo,</h4>
-      <h4 class="mb-2">hope you enjoy this app</h4>
-      <h4>If you like this app, I hope you can give me a ⭐</h4>
+      <h2 class="mb-4">{{ $t('welcome.title') }}</h2>
+      <h4 class="mb-2">{{ $t('welcome.greeting') }}</h4>
+      <h4 class="mb-2">{{ $t('welcome.enjoy') }}</h4>
+      <h4>{{ $t('welcome.star') }} ⭐</h4>
     </div>
   </section>
 </template>

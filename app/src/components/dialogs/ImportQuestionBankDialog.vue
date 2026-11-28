@@ -86,7 +86,7 @@ const props = defineProps<{
 }>()
 const emits = defineEmits(['update:isShowDialog', 'submitted'])
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const NOTE_STORE = useNoteStore()
 
 // Handle switch dialog visible
@@ -139,7 +139,7 @@ const handleSuccess = () => {
   selectedNote.value = null
   handleVisible(false)
   emits('submitted')
-  MessagePlugin.success(`Import "${props.currentBank.name}" successful`)
+  MessagePlugin.success(t('message.bankImported', { name: props.currentBank.name }))
 }
 </script>
 

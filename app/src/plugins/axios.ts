@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { MessagePlugin } from 'tdesign-vue-next'
+import i18n from './i18n'
 
 const _axios = axios.create()
 
@@ -24,9 +25,12 @@ _axios.interceptors.response.use(
     const { code, message } = response.data
 
     if (code !== 0 && headers['content-type'] === 'application/json') {
+      const notice = message?.startsWith('Error: \n')
+        ? i18n.global.t('message.uploadFailed')
+        : i18n.global.t('message.serverError')
       MessagePlugin.error({
-        content: message,
-        duration: 3000,
+        content: message ? `${notice}\n${message}` : notice,
+        duration: 8000,
       })
     }
 
@@ -34,8 +38,8 @@ _axios.interceptors.response.use(
   },
   (error) => {
     MessagePlugin.error({
-      content: error.message,
-      duration: 3000,
+      content: `${i18n.global.t('message.networkError')}\n${error.message}`,
+      duration: 8000,
     })
     return Promise.reject(error)
   }

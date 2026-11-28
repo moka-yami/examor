@@ -44,6 +44,8 @@ def set_profile(data: types.Profile):
         "anthropicModel",
         "anthropicKey",
         "anthropicVersion",
+        "geminiModel",
+        "geminiKey",
         "notionKey"
     ]
     query = "UPDATE t_profile SET " + \
@@ -76,6 +78,9 @@ def set_profile_to_env():
         "ANTHROPIC_MODEL": ('anthropicModel', 'claude-2'),
         "ANTHROPIC_KEY": ('anthropicKey', ""),
         "ANTHROPIC_VERSION": ('anthropicVersion', '2023-06-01'),
+        # Gemini
+        "GEMINI_MODEL": ('geminiModel', 'gemini-4-hydrogen'),
+        "GEMINI_API_KEY": ('geminiKey', ''),
         # Notion
         "NOTION_KEY": ('notionKey', "")
     }

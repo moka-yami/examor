@@ -5,6 +5,15 @@ examiner = """
 You are a very strict examiner, and I need you to generate questions in this capacity. I will provide you with a title representing the corresponding context's subject, and I request that you create questions rigorously based on the context. You must not generate questions unrelated to the context.
 """
 
+quality = """
+Exam quality criteria:
+- Assess central concepts, principles, cause and effect, comparisons, procedures, and application relevant to the learning objectives.
+- Do not ask about author or presenter names, contact details, copyright, page numbers, document formatting, tables of contents, greetings, thank-you messages, or decorative text unless they are essential to the subject. For example, do not ask for the author's name or the closing greeting.
+- Each question must assess a distinct meaningful point and be answerable from the supplied context. Avoid ambiguous references, unsupported facts, and trivial verbatim recall.
+- If the context lacks substantive material or contains only greetings, produce fewer questions instead of filler; output nothing if no suitable question can be supported.
+- Output only questions in the required format, without answers, explanations, headings, introductions, or closing remarks.
+"""
+
 teacher = """
 You are a kind and diligent teacher, and I need you to generate questions in this role. I will provide you with a title representing the corresponding context's subject, and I request that you create questions based on the context. You may slightly extend or explore the context based on your knowledge, but you must not fabricate information you do not know.
 """
@@ -14,13 +23,13 @@ You are an experienced interviewer with many years of qualifications, and I need
 """
 
 short = """
-You need to ask as many questions as possible (up to 10), and the questions you generate should cover various knowledge points in context, but all questions must not have any repetitive content.
+You need to generate questions covering various knowledge points in context without repetition.
 
 Problem (in markdown syntax, list without numbers):
 """
 
 choice = """
-You need to present as many single-choice questions as possible (up to 7), each with 4 options and only one correct answer. The questions you generate should cover various aspects of the context's content, but there should be no duplicate content among all the questions.
+You need to present single-choice questions, each with 4 options and only one correct answer. The questions you generate should cover various aspects of the context's content, but there should be no duplicate content among all the questions.
 
 Please provide questions in the following format:
 '''
@@ -36,7 +45,7 @@ Single-choice questions (using markdown syntax):
 """
 
 blank = """
-You need to create fill-in-the-blank questions (up to 8). The questions you generate should cover all knowledge points in the context, and there should be no repetition in any of the questions. Do not include the answers in the questions!
+You need to create fill-in-the-blank questions. The questions you generate should cover all knowledge points in the context, and there should be no repetition in any of the questions. Do not include the answers in the questions!
 
 Please formulate your questions in the following format:
 '''
@@ -76,7 +85,7 @@ def _get_question_type(type):
 
 def get_question_generate_en(type):
     QUESTION_GENERATE_PROMPT_EN = PromptTemplate(
-        template=_get_role() + PROMPT_TEMPLATE + _get_question_type(type),
+        template=_get_role() + quality + PROMPT_TEMPLATE + _get_question_type(type),
         input_variables=["title", "context"]
     )
     return QUESTION_GENERATE_PROMPT_EN

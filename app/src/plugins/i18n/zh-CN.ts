@@ -1,5 +1,11 @@
 export const zhCN = {
   slogan: 'self-improvement',
+  welcome: {
+    title: '欢迎',
+    greeting: '你好，我是 leyoo。',
+    enjoy: '希望你喜欢这个应用。',
+    star: '如果喜欢这个应用，欢迎点亮星标。',
+  },
 
   menus: {
     dashboard: '控制面板',
@@ -79,11 +85,18 @@ export const zhCN = {
 
   label: {
     noteName: '笔记名称',
+    fileQuestionCount: '{name} 的题目数量（1–30）',
+    sourceText: '文本',
+    sourcePdf: 'PDF 原文',
     namespace: '命名空间',
     selectNoteType: '笔记类型',
     notionDataBaseID: 'notion 数据库 ID',
     answer: '回答',
-    lastRecord: '上次的记录',
+    lastRecord: '答题记录',
+    recordScore: '得分：{score}/10',
+    legacyRecord: '旧记录（无日期）',
+    loadMore: '加载更多',
+    retry: '重试',
     document: '笔记内容',
     examine: '检测',
     isProfile: '用户配置数据',
@@ -92,6 +105,13 @@ export const zhCN = {
     programming: '编程',
     existNote: '现有的笔记',
     newNote: '新的笔记',
+    modelName: '模型',
+    apiKey: 'API 密钥',
+    organization: '组织',
+    apiBase: 'API 基础地址',
+    proxy: '代理',
+    apiVersion: 'API 版本',
+    deploymentName: '部署名称',
   },
 
   placeholder: {
@@ -114,6 +134,8 @@ export const zhCN = {
     openaiBase: '该参数用于设置OpenAI API的基础地址',
     openaiProxy: '该参数用于设置OpenAI API的代理地址',
     lastRecord: '暂无记录',
+    sourcePages: '来源页码：{start}–{end}',
+    pdfUnavailable: '未保存 PDF 原文，仅显示文本。',
     noneFile: '该笔记下暂无任何文件',
     welcomeTo: '同时也欢迎您',
     contributeBank: '贡献题库',
@@ -125,6 +147,12 @@ export const zhCN = {
   },
 
   message: {
+    historyLoadFailed: '无法加载答题记录，请重试。',
+    fileQuestionResult: '文件“{name}”：请求 {requested} 题，生成 {count} 题。',
+    uploadTooMany: '一次最多只能上传三个文件。',
+    uploadMarkdownOnly: '仅支持 Markdown（.md）和 PDF（.pdf）文件。',
+    uploadFileHint: '最多将 100 页无可提取文本的 PDF 页面（包括空白页）作为图像发送给所配置的 AI 服务商进行 OCR，可能产生额外费用且耗时较长。需要支持图像输入的模型。',
+    evaluationFailed: '评估未完成。结果可能已保存；再次提交前请检查上次答案。',
     successAddNote: '笔记新增成功',
     notionKeyStart: '请先绑定',
     notionKeyEnd: '再进行上传',
@@ -132,11 +160,17 @@ export const zhCN = {
     OpenAIKeyError: '请配置 OpenAI 的 API key',
     AzureKeyError: '请配置 Azure 所需的配置项',
     AnthropicError: '请配置 Anthropic 的 API key',
+    GeminiError: '请配置 Gemini 的 API key',
     timeout:
       '本次请求超时，这有可能是网络问题，请检查您的代理或者以其他的方式进行调试',
     successImport: '导入文件成功',
     needUpdate: '检测到需要更新项目，请前往查看更新指南',
     rateLimit:
       '检测到您目前使用的是免费账号，因为对免费账号的请求限制本次上传时间会较长，请耐心等待',
+    bankImported: '已成功导入题库“{name}”。',
+    fileUploaded: '文件“{name}”上传成功，已生成 {count} 个问题。',
+    serverError: '服务器无法处理请求，请查看下方错误信息。',
+    uploadFailed: '部分文件处理失败，请查看下方错误及成功文件是否保留。',
+    networkError: '请求失败或无法连接服务器，请查看下方错误信息。',
   },
 }

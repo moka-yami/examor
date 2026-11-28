@@ -4,6 +4,9 @@ dist
 
 
 # local env files
+.env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 
@@ -16,6 +19,7 @@ pnpm-debug.log*
 # Editor directories and files
 .idea
 .vscode
+.vs/
 *.suo
 *.ntvs*
 *.njsproj

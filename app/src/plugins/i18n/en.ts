@@ -1,5 +1,11 @@
 export const en = {
   slogan: 'self-improvement',
+  welcome: {
+    title: 'Welcome',
+    greeting: "Hi, I'm leyoo.",
+    enjoy: 'I hope you enjoy this app.',
+    star: 'If you like this app, please give it a star.',
+  },
 
   menus: {
     dashboard: 'Dashboard',
@@ -82,11 +88,18 @@ export const en = {
   // label of input field
   label: {
     noteName: 'Note Name',
+    fileQuestionCount: 'Questions for {name} (1–30)',
+    sourceText: 'Text',
+    sourcePdf: 'Original PDF',
     namespace: 'namespace',
     selectNoteType: 'Note Type',
     notionDataBaseID: 'Notion Database ID',
     answer: 'Answer',
-    lastRecord: 'last record',
+    lastRecord: 'Attempt history',
+    recordScore: 'Score: {score}/10',
+    legacyRecord: 'Legacy record (date unavailable)',
+    loadMore: 'Load more',
+    retry: 'Retry',
     document: 'Note Content',
     examine: 'Examine',
     isProfile: 'user profile data',
@@ -95,6 +108,13 @@ export const en = {
     programming: 'programming',
     existNote: 'Existing Note',
     newNote: 'New Note',
+    modelName: 'Model',
+    apiKey: 'API key',
+    organization: 'Organization',
+    apiBase: 'API base URL',
+    proxy: 'Proxy',
+    apiVersion: 'API version',
+    deploymentName: 'Deployment name',
   },
 
   // placeholder of input field
@@ -121,6 +141,8 @@ export const en = {
     openaiProxy:
       'This parameter is used to set the proxy address of the OpenAI API',
     lastRecord: 'No reord yet',
+    sourcePages: 'Source pages: {start}–{end}',
+    pdfUnavailable: 'The original PDF was not retained; only text is available.',
     noneFile: 'There are currently no files in this notebook',
     welcomeTo: 'You are also welcome to',
     contributeBank: 'contribute to the question bank',
@@ -132,6 +154,12 @@ export const en = {
   },
 
   message: {
+    historyLoadFailed: 'Could not load attempt history. Please retry.',
+    fileQuestionResult: 'File "{name}": generated {count} of {requested} requested questions.',
+    uploadTooMany: 'You can upload at most three files at once.',
+    uploadMarkdownOnly: 'Only Markdown (.md) and PDF (.pdf) files are supported.',
+    uploadFileHint: 'Up to 100 PDF pages without extractable text (including blank pages) are sent as images to your configured AI provider for OCR. This may incur extra charges and take a long time. An image-capable model is required.',
+    evaluationFailed: 'Evaluation did not complete. The result may have been saved; check the last answer before submitting again.',
     successAddNote: 'Note add successfully',
     notionKeyStart: 'Please bind the',
     notionKeyEnd: 'before uploading',
@@ -140,6 +168,7 @@ export const en = {
     OpenAIKeyError: 'Please configure the API key of OpenAI',
     AzureKeyError: 'Please configure the configuration items required by Azure',
     AnthropicError: 'Please configure the API key of Anthropic',
+    GeminiError: 'Please configure the API key of Gemini',
     timeout:
       'The current request has timed out, which could be due to a network issue. Please check your proxy settings or try debugging using an alternative method.',
     successImport: 'Import file succeeded',
@@ -147,5 +176,10 @@ export const en = {
       'It is detected that the project needs to be updated, please go to view the update guide',
     rateLimit:
       'It is detected that you are currently using a free account, because the request limit for the free account will take a long time for this upload, please wait patiently',
+    bankImported: 'Imported question bank "{name}" successfully.',
+    fileUploaded: 'Uploaded file "{name}" and generated {count} questions.',
+    serverError: 'The server could not process the request. See the error below.',
+    uploadFailed: 'Some files could not be processed. Check the error and whether successful files were kept below.',
+    networkError: 'The request failed or the server could not be reached. See the error below.',
   },
 }

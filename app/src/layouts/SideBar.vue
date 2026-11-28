@@ -171,12 +171,6 @@ const defualtNavList = computed(() => [
     value: '/random',
     isDisplay: true,
   },
-  {
-    icon: 'mdi-folder-question',
-    title: t('menus.questionBank'),
-    value: '/question-bank',
-    isDisplay: true,
-  },
 ])
 
 const handleClickGithub = () => {

@@ -9,6 +9,7 @@ from langchain.callbacks import AsyncIteratorCallbackHandler
 
 import db_services as _dbs_
 from .langchain_llm import LLM
+from . import providers
 from utils.ebbinghaus import handle_ebbinghaus_memory
 from prompts import choose_prompt
 
@@ -42,23 +43,35 @@ class Chain:
         self,
         docs: list[Document],
         title: str,
-        question_type: str
+        question_type: str,
+        target_count: int = None,
     ):
         tasks = []
         llm_chain = self._init_llm_chain(
             timeout=60, question_type=question_type)
-        for doc in docs:
-            doc_id = _dbs_.document.save_doc_to_db(
-                self.note_id, self.file_id, self.filename, doc.page_content)
-            tasks.append(self._agenerate_questions(
-                llm_chain, doc, title, doc_id, question_type))
-
         try:
+            if target_count is not None and not 1 <= target_count <= 30:
+                raise ValueError('Question count must be between 1 and 30')
+            if target_count is not None and docs:
+                selected = min(len(docs), target_count)
+                docs = [docs[i * len(docs) // selected] for i in range(selected)]
+            for index, doc in enumerate(docs):
+                doc_id = _dbs_.document.save_doc_to_db(
+                    self.note_id, self.file_id, self.filename, doc.page_content,
+                    source_type=doc.metadata.get('source_type'),
+                    page_start=doc.metadata.get('page_start'),
+                    page_end=doc.metadata.get('page_end'),
+                )
+                count = None if target_count is None else target_count // len(docs) + (index < target_count % len(docs))
+                tasks.append(asyncio.create_task(self._agenerate_questions(
+                    llm_chain, doc, title, doc_id, question_type, count)))
+
             await asyncio.wait_for(asyncio.gather(*tasks), timeout=len(docs) * 60)
-        except Exception as e:
-            _dbs_.file.set_file_is_uploading_state(
-                self.file_id, self.question_count)
-            raise e
+        except BaseException:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
         return self.question_count
 
     # Helper method for specific question generation.
@@ -68,16 +81,22 @@ class Chain:
         doc: Document,
         title: str,
         doc_id: int,
-        question_type: str
+        question_type: str,
+        target_count: int = None,
     ):
         async with self.semaphore:
+            if target_count is not None:
+                title = f'{title}\nGenerate up to {target_count} high-quality questions for this passage; output fewer or none if the material does not support them.'
             res = await llm_chain.apredict(
                 title=title,
                 context=doc.page_content
             )
+            saved = 0
             for question in _spite_questions(res, question_type):
                 if not _is_legal_question_structure(question, question_type):
                     continue
+                if target_count is not None and saved >= target_count:
+                    break
                 _dbs_.question.save_question_to_db(
                     question_content=_remove_prefix_numbers(question),
                     document_id=doc_id,
@@ -85,6 +104,7 @@ class Chain:
                     designated_role=os.environ.get("CURRENT_ROLE")
                 )
                 self.question_count += 1
+                saved += 1
 
     # Method to check answers.
     async def aexamine_answer(
@@ -96,6 +116,22 @@ class Chain:
         role: str,
         question_type: str,
     ):
+        if os.environ.get("CURRENT_MODEL") != "Azure":
+            prompt = choose_prompt(role, question_type, self.prompt_language, self.prompt_type)
+            formatted = prompt.format(context=context, question=question, answer=answer)
+            examine = ""
+            async for token in providers.stream_text(formatted, timeout=60):
+                examine += token
+                yield token
+            score = _extract_score(examine)
+            await _dbs_.question.update_question_state(
+                id=quesiton_id,
+                answer=answer,
+                feedback=examine,
+                score=score,
+                push_date=_get_push_date(score)
+            )
+            return
         llm_chain = self._init_llm_chain(60, role, question_type)
         coroutine = _wait_done(llm_chain.apredict(
             context=context,
@@ -110,22 +146,24 @@ class Chain:
             examine += token
             yield f"{token}"
 
-        try:
-            await task
-        except Exception as e:
-            yield str(e)
-            return
+        await task
 
         score = _extract_score(examine)
         push_date = _get_push_date(score)
         await _dbs_.question.update_question_state(
             id=quesiton_id,
-            answer=f"{answer} ||| {examine}",
+            answer=answer,
+            feedback=examine,
             score=score,
             push_date=push_date
         )
 
     def _init_llm_chain(self, timeout: int = 10, role: str = "", question_type: str = ""):
+        prompt = choose_prompt(
+            role, question_type, self.prompt_language, self.prompt_type
+        )
+        if os.environ.get("CURRENT_MODEL") != "Azure":
+            return _ProviderChain(prompt, timeout)
         llm_instance = LLM(
             temperature=self.temperature,
             streaming=self.streaming,
@@ -134,17 +172,19 @@ class Chain:
             timeout=timeout
         )
 
-        prompt = choose_prompt(
-            role,
-            question_type,
-            self.prompt_language,
-            self.prompt_type
-        )
-
         return LLMChain(
             prompt=prompt,
             llm=llm_instance.llm,
         )
+
+
+class _ProviderChain:
+    def __init__(self, prompt, timeout):
+        self.prompt = prompt
+        self.timeout = timeout
+
+    async def apredict(self, **kwargs):
+        return await providers.generate_text(self.prompt.format(**kwargs), self.timeout)
 
 
 # Helper function to wait for asynchronous tasks to complete.
@@ -220,12 +260,15 @@ def _remove_prefix_numbers(text):
 
 
 # Extract score from the answer.
-def _extract_score(anwser: str):
-    score = re.findall(r"\d+\.?\d*", anwser)
-    if score:
-        return int(float(score[0]))
-    else:
-        return 0
+def _extract_score(answer: str):
+    labels = re.findall(r'^[ \t]*(?:\*\*)?(?:Score|得分|점수)(?:\*\*)?[ \t]*[:：]', answer, re.IGNORECASE | re.MULTILINE)
+    scores = re.findall(
+        r'^[ \t]*(?:\*\*)?(?:Score|得分|점수)(?:\*\*)?[ \t]*[:：][ \t]*(10|[0-9])(?:[ \t]*/[ \t]*10)?[ \t]*(?:\*\*)?[ \t]*\r?$',
+        answer, re.IGNORECASE | re.MULTILINE,
+    )
+    if len(labels) != 1 or len(scores) != 1:
+        raise ValueError('Evaluation must contain one valid integer score from 0 to 10')
+    return int(scores[0])
 
 
 # Get the push date based on the score.

@@ -3,21 +3,17 @@ import os
 from .markdown import MarkdownLoader
 
 
-def split_doc(filename):
-    extension = os.path.splitext(filename)[1]
+def split_doc(filename, doc_content):
+    extension = os.path.splitext(filename)[1].lower()
     loader = _choose_loader(extension)
-
-    with open(f"./temp/{filename}", "r", encoding="utf-8") as f:
-        doc_content = f.read()
-    docs = loader.split_doc(doc_content)
-    return docs
+    return loader.split_doc(doc_content)
 
 
 def _choose_loader(extension: str):
     if (extension == ".md"):
         return MarkdownLoader()
 
-    raise f"File of type '{extension}' are not currently supported"
+    raise ValueError(f"File of type '{extension}' is not currently supported")
 
 
 __all__ = [

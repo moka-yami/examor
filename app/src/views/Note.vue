@@ -52,6 +52,7 @@
 
         <!-- Examine block -->
         <examine-block
+          :key="pickedQuestion.id"
           :id="pickedQuestion.id"
           :questionContent="pickedQuestion.content"
           :questionType="pickedQuestion.question_type"

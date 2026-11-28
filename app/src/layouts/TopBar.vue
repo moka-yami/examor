@@ -86,6 +86,7 @@ import { useDark, useToggle, useStorage } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useMessageStore } from '@/store'
+import { normalizeLocale } from '@/plugins/i18n'
 
 const router = useRouter()
 const MESSAGE_STORE = useMessageStore()
@@ -104,7 +105,7 @@ const isDark = useDark({
 const toggleDark = useToggle(isDark)
 
 // lang trigger
-const preferLang = navigator.language === 'zh-CN' ? 'cn' : navigator.language
+const preferLang = normalizeLocale(navigator.language)
 const storageLang = useStorage('local-lang', preferLang)
 const { locale } = useI18n()
 const languageList = [
@@ -115,6 +116,10 @@ const languageList = [
   {
     value: 'zh-CN',
     label: '简写中文',
+  },
+  {
+    value: 'ko-KR',
+    label: '한국어',
   },
 ]
 const handleLangSwitch = (lang: string) => {

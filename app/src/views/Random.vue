@@ -19,6 +19,7 @@
       <!-- Enswer block -->
       <examine-block
         v-if="trigger"
+        :key="questionInfo.id"
         :id="questionInfo.id"
         :questionType="questionInfo.question_type"
         :questionContent="questionInfo.content"

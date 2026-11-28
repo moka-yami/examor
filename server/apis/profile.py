@@ -51,6 +51,7 @@ def import_data(file: UploadFile = File()):
 
     try:
         _dbs_.profile.import_data()
+        _dbs_.profile.set_profile_to_env()
     except Exception as e:
         return api_result.error(str(e))
 

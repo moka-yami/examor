@@ -29,23 +29,35 @@
       :label="$t('label.selectNoteType')"
       :items="noteTypeOptions"
     />
+    <v-text-field
+      v-for="(file, index) in formData.files"
+      :key="`${file.name}-${index}`"
+      v-model.number="questionCounts[index]"
+      type="number"
+      min="1"
+      max="30"
+      step="1"
+      :label="$t('label.fileQuestionCount', { name: file.name })"
+      :disabled="submitLoading"
+      variant="outlined"
+      density="compact"
+    />
 
     <!-- File upload component -->
-    <t-config-provider :global-config="locale === 'en' ? enConfig : cnConfig">
-      <t-upload
-        v-show="formData.uploadType === 'files'"
-        v-model="formData.files"
-        class="mt-1 mb-7"
-        placeholder=""
-        theme="file-flow"
-        multiple
-        max="3"
-        :triggerButtonProps="{ block: 'true' }"
-        :accept="['.md']"
-        :showThumbnail="true"
-        :autoUpload="false"
-      />
-    </t-config-provider>
+    <v-file-input
+      v-show="formData.uploadType === 'files'"
+      v-model="formData.files"
+      class="mt-1 mb-7"
+      :label="$t('placeholder.inputFile')"
+      accept=".md,.pdf"
+      multiple
+      show-size
+      :hint="$t('message.uploadFileHint')"
+      persistent-hint
+      variant="outlined"
+      density="compact"
+      :disabled="submitLoading"
+    />
 
     <!-- NotionDB input field -->
     <v-text-field
@@ -64,8 +76,8 @@
         color="primary"
         elevation="0"
         :block="true"
-        :disabled="disabled"
-        :loading="checkKeyLoading"
+        :disabled="disabled || checkKeyLoading || submitLoading"
+        :loading="checkKeyLoading || submitLoading"
         @click="handleConfirm"
       >
         {{ $t('button.submit') }}
@@ -75,21 +87,17 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, computed } from 'vue'
+import { reactive, computed, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import { PROFILE_API } from '@/apis'
 import { useFetch } from '@/hooks'
 import { useNoteStore, useProfileStore } from '@/store'
-import { detectLegalFile } from '@/utils'
-
-import enConfig from 'tdesign-vue-next/es/locale/en_US'
-import cnConfig from 'tdesign-vue-next/es/locale/zh_CN'
 
 type FormData = {
   uploadType: 'files' | 'notion' | null
   questionType: 'short' | 'choice' | 'blank'
-  files: any[]
+  files: File[]
   notion: string
 }
 
@@ -105,6 +113,10 @@ const formData = reactive<FormData>({
   questionType: 'short',
   files: [],
   notion: '',
+})
+const questionCounts = ref<number[]>([])
+watch(() => formData.files, (files) => {
+  questionCounts.value = files.map(() => 10)
 })
 
 const noteTypeOptions = computed(() => [
@@ -124,17 +136,19 @@ const disabled = computed(() => {
   if (!props.noteName) return true
   if (!formData.uploadType) return true
   if (!formData.files.length && formData.uploadType === 'files') return true
+  if (formData.uploadType === 'files' && (questionCounts.value.length !== formData.files.length || questionCounts.value.some((count) => !Number.isInteger(count) || count < 1 || count > 30))) return true
   if (!formData.notion && formData.uploadType === 'notion') return true
 
   return false
 })
 
 // Handle add note event
-const [submit] = useFetch(props.APIFun)
+const [submit, submitLoading] = useFetch(props.APIFun)
 const [checkLlmApiState, checkKeyLoading] = useFetch(
   PROFILE_API.checkLlmApiState
 )
 const handleConfirm = async () => {
+  if (checkKeyLoading.value || submitLoading.value) return
   if (!PROFILE_STORE.checkHasSettedModel()) return
 
   const { _formData, validFiles } = generateFormdata()
@@ -144,27 +158,44 @@ const handleConfirm = async () => {
   if (res.code !== 0) return
   if (res.data === 'free') MessagePlugin.warning(t('message.rateLimit'), 5000)
 
-  submit({ id: props.noteId, formData: _formData })
-  initFormData()
-  emits('success')
-  setTimeout(() => {
-    NOTE_STORE.getNotes()
-  }, 300)
+  try {
+    const result = await submit({ id: props.noteId, formData: _formData })
+    for (const file of result.data?.files || []) {
+      const message = t('message.fileQuestionResult', { name: file.filename, requested: file.requested, count: file.generated })
+      if (file.generated < file.requested) MessagePlugin.warning(message, 8000)
+      else MessagePlugin.success(message, 6000)
+    }
+    if (result.code !== 0) return
+    initFormData()
+    emits('success')
+  } catch {
+    return
+  } finally {
+    await NOTE_STORE.getNotes()
+  }
 }
 
 const generateFormdata = () => {
   const _formData = new FormData()
-  const validFiles: any[] = []
+  const validFiles: File[] = []
   _formData.append('language', locale.value)
   _formData.append('uploadType', formData.uploadType!)
   _formData.append('questionType', formData.questionType)
   _formData.append('noteName', props.noteName)
   _formData.append('notionId', formData.notion)
-  formData.files.forEach((item) => {
-    if (!detectLegalFile(item)) return
-    _formData.append('files', item.raw)
-    validFiles.push(item)
-  })
+  if (formData.files.length > 3) {
+    MessagePlugin.warning(t('message.uploadTooMany'))
+    return { _formData, validFiles }
+  }
+  for (const [index, file] of formData.files.entries()) {
+    if (!/\.(md|pdf)$/i.test(file.name)) {
+      MessagePlugin.warning(t('message.uploadMarkdownOnly'))
+      return { _formData, validFiles: [] }
+    }
+    _formData.append('files', file)
+    _formData.append('questionCounts', String(questionCounts.value[index]))
+    validFiles.push(file)
+  }
   return {
     _formData,
     validFiles,

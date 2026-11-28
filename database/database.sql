@@ -22,12 +22,21 @@ ENGINE=InnoDB
 DEFAULT CHARSET=utf8
 COLLATE=utf8_general_ci;
 
+CREATE TABLE t_pdf_original (
+	file_id INT NOT NULL PRIMARY KEY,
+	content LONGBLOB NOT NULL,
+	CONSTRAINT t_pdf_original_file_fk FOREIGN KEY (file_id) REFERENCES t_file(id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE t_document (
 	id int(12) auto_increment NOT NULL COMMENT 'document id',
 	note_id int(12) NOT NULL COMMENT 'note id',
 	file_id int(12) NOT NULL COMMENT 'file id',
 	file_name varchar(100) NULL COMMENT 'file name',
 	document TEXT NOT NULL COMMENT 'document content',
+	source_type varchar(20) NULL,
+	page_start int NULL,
+	page_end int NULL,
 	upload_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'record update time',
 	CONSTRAINT t_document_pk PRIMARY KEY (id),
 	CONSTRAINT t_document_FK FOREIGN KEY (file_id) REFERENCES t_file(id) ON DELETE CASCADE ON UPDATE CASCADE
@@ -56,6 +65,21 @@ ENGINE=InnoDB
 DEFAULT CHARSET=utf8
 COLLATE=utf8_general_ci;
 
+CREATE TABLE t_answer_history (
+	id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+	question_id INT NOT NULL,
+	answer TEXT NOT NULL,
+	feedback TEXT NOT NULL,
+	score TINYINT NOT NULL,
+	answered_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+	CONSTRAINT t_answer_history_question_fk FOREIGN KEY (question_id) REFERENCES t_question(id) ON DELETE CASCADE ON UPDATE CASCADE,
+	CONSTRAINT t_answer_history_score_check CHECK (score BETWEEN 0 AND 10),
+	INDEX t_answer_history_question_time_idx (question_id, answered_at, id)
+)
+ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
+
 DELIMITER //
 CREATE EVENT update_is_answered_today_event
 ON SCHEDULE EVERY 1 DAY
@@ -74,18 +98,20 @@ CREATE TABLE t_profile (
 	questionAmount int(12) DEFAULT 13 NOT NULL COMMENT 'how many questions need push to user',
 	currentRole char(20) DEFAULT "examiner" NOT NULL COMMENT 'the role',
 	currentModel char(20) DEFAULT "OpenAI" NOT NULL COMMENT 'the model',
-	openaiKey varchar(100) DEFAULT "" COMMENT 'openai key',
+	openaiKey varchar(512) DEFAULT "" COMMENT 'openai key',
 	openaiOrganization char(50) DEFAULT "" COMMENT 'openai organization',
-	openaiModel char(40) DEFAULT "gpt-3.5-turbo" COMMENT 'the model of openai',
+	openaiModel varchar(128) DEFAULT "gpt-6.2-astra" COMMENT 'the model of openai',
 	openaiProxy varchar(100) DEFAULT "" COMMENT 'the proxy url of openai',
 	azureKey varchar(100) DEFAULT "" COMMENT 'azure key',
 	openaiBase varchar(100) DEFAULT "https://api.openai.com" COMMENT 'openai api base',
 	azureBase varchar(100) DEFAULT "" COMMENT 'openai api base for azure',
 	openaiVersion varchar(100) DEFAULT "" COMMENT 'openai version for azure',
 	deploymentName varchar(100) DEFAULT "" COMMENT 'deployment name for azure',
-	anthropicKey varchar(100) DEFAULT "" COMMENT 'anthropic api key',
+	anthropicKey varchar(512) DEFAULT "" COMMENT 'anthropic api key',
 	anthropicVersion varchar(100) DEFAULT "2023-06-01" COMMENT 'anthropic version',
-	anthropicModel char(40) DEFAULT "claude-2" COMMENT 'the model of anthropic',
+	anthropicModel varchar(128) DEFAULT "claude-sonnet-5-5" COMMENT 'the model of anthropic',
+	geminiKey varchar(512) DEFAULT "" COMMENT 'gemini api key',
+	geminiModel varchar(128) DEFAULT "gemini-4-hydrogen" COMMENT 'the model of gemini',
 	notionKey char(50) DEFAULT "" COMMENT '',
 	CONSTRAINT t_profile_pk PRIMARY KEY (id)
 )

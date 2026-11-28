@@ -63,6 +63,16 @@ def delete_note(id: int):
     MySQLHandler().delete_table_data(query, data)
 
 
+def delete_note_if_empty(id: int):
+    query = """
+            DELETE FROM t_note
+            WHERE id = %s AND NOT EXISTS (
+                SELECT 1 FROM t_file WHERE note_id = %s
+            );
+            """
+    MySQLHandler().delete_table_data(query, (id, id))
+
+
 def update_icon(data):
     query = """
             UPDATE t_note

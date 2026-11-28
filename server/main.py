@@ -1,17 +1,23 @@
-from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import StreamingResponse
+import json
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import Response, StreamingResponse
 
 import apis as _apis_
 import db_services as _dbs_
+from apis.mcp import router as mcp_router
 
 from utils import types
+from db_services.migrations import run_migrations
 
 
 app = FastAPI()
+app.include_router(mcp_router)
 
 
 @app.on_event('startup')
 def startup():
+    run_migrations()
     _dbs_.profile.set_profile_to_env()
 
 
@@ -60,6 +66,7 @@ async def add_note(
     uploadType: str = Form(),
     files: list[UploadFile] = File(default=None),
     notionId: str = Form(default=None),
+    questionCounts: list[int] = Form(default=None),
 ):
     return await _apis_.note.add_note(
         language=language,
@@ -67,7 +74,8 @@ async def add_note(
         questionType=questionType,
         uploadType=uploadType,
         files=files,
-        notionId=notionId
+        notionId=notionId,
+        questionCounts=questionCounts,
     )
 
 
@@ -89,7 +97,8 @@ async def add_files_to_note(
     questionType: str = Form(),
     uploadType: str = Form(),
     files: list[UploadFile] = File(default=None),
-    notionId: str = Form(default=None)
+    notionId: str = Form(default=None),
+    questionCounts: list[int] = Form(default=None),
 ):
     return await _apis_.note.add_file(
         noteId=id,
@@ -98,7 +107,8 @@ async def add_files_to_note(
         questionType=questionType,
         uploadType=uploadType,
         files=files,
-        notionId=notionId
+        notionId=notionId,
+        questionCounts=questionCounts,
     )
 
 
@@ -149,6 +159,22 @@ async def examine_question(data: types.AnswerQuestion):
     )
 
 
+@app.post("/question/examine/events")
+async def examine_question_events(data: types.AnswerQuestion):
+    stream = _apis_.question.examine_question(data)
+
+    async def events():
+        try:
+            async for text in stream:
+                yield json.dumps({'type': 'text', 'text': text}, ensure_ascii=False) + '\n'
+        except Exception:
+            yield json.dumps({'type': 'error'}) + '\n'
+        else:
+            yield json.dumps({'type': 'complete'}) + '\n'
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
 @app.get("/question/{id}/lastAnswer")
 def get_last_answer(id: int):
     return _apis_.question.get_last_answer(id)
@@ -159,25 +185,36 @@ def get_document(id: int):
     return _apis_.question.get_document(id)
 
 
+@app.get("/question/{id}/last-record")
+def get_latest_record(id: int):
+    return _apis_.question.get_latest_record(id)
+
+
+@app.get("/question/{id}/history")
+def get_answer_history(id: int, offset: int = Query(default=0, ge=0)):
+    return _apis_.question.get_answer_history(id, offset)
+
+
+@app.get("/question/{id}/source")
+def get_document_source(id: int):
+    return _apis_.question.get_document_source(id)
+
+
+@app.get("/question/{id}/source.pdf")
+def get_source_pdf(id: int):
+    original = _apis_.question.get_source_pdf(id)
+    if original is None:
+        raise HTTPException(status_code=404, detail='PDF original not found')
+    return Response(content=original['content'], media_type='application/pdf', headers={
+        'Content-Disposition': 'inline', 'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+    })
+
+
 @app.get("/question/random")
 def get_random_question():
     return _apis_.question.get_random_question()
-
-
-# -------- Question Bank APIs --------
-@app.get("/bank/{language}/categories")
-def get_categories(language: str):
-    return _apis_.bank.get_categories(language)
-
-
-@app.get("/bank/{language}/{category}")
-def get_banks(language: str, category: str):
-    return _apis_.bank.get_banks(language, category)
-
-
-@app.post("/bank/import")
-def import_bank_to_note(data: types.ImportBankData):
-    return _apis_.bank.import_bank_to_note(data)
 
 
 if __name__ == "__main__":

@@ -51,7 +51,6 @@ export default defineConfig({
         target: `ws://${process.env.DOCKER ? 'server' : 'localhost'}:51717`,
         changeOrigin: true,
         ws: true,
-        rewrite: (pathStr) => pathStr.replace('/ws', '/'),
       },
     },
   },

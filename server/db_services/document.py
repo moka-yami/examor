@@ -15,16 +15,22 @@ def save_doc_to_db(
     note_id: int,
     file_id: int,
     filename: str,
-    doc: str
+    doc: str,
+    source_type: str = None,
+    page_start: int = None,
+    page_end: int = None,
 ):
     query = """
-            INSERT INTO t_document (note_id, file_id, file_name, document) 
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO t_document (note_id, file_id, file_name, document, source_type, page_start, page_end)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             """
     data = (
         note_id,
         file_id,
         filename,
         doc,
+        source_type,
+        page_start,
+        page_end,
     )
     return MySQLHandler().insert_table_data(query, data)

@@ -24,24 +24,12 @@ export type ProfileKey =
   | 'anthropicModel'
   | 'anthropicKey'
   | 'anthropicVersion'
+  | 'geminiModel'
+  | 'geminiKey'
   | 'notionKey'
 
-type Model =
-  | 'OpenAI'
-  | 'Azure'
-  | 'Anthropic'
-  | 'claude-2'
-  | 'gpt-3.5-turbo'
-  | 'gpt-4'
-
-type Role = 'examiner' | 'teacher' | 'interviewer'
-
-type Base = 'https://api.openai.com' | ''
-
-type Version = '2023-06-01'
-
 export type ProfileItem = {
-  value: Model | Role | Base | Version
+  value: string
   show?: boolean // show or hide key
   error?: boolean // error field
 }
@@ -110,6 +98,15 @@ const state: ProfileState = {
       value: '2023-06-01',
       error: false,
     },
+    geminiModel: {
+      value: 'gemini-4-hydrogen',
+      error: false,
+    },
+    geminiKey: {
+      value: '',
+      show: false,
+      error: false,
+    },
     notionKey: {
       value: '',
       show: false,
@@ -159,6 +156,12 @@ export const useProfileStore = defineStore('profileStore', {
         !this._checkHasSettedOpenai()
       ) {
         MESSAGE_STORE.show('message.OpenAIKeyError', 'button', '/profile')
+        return false
+      }
+
+      if (profile.currentModel.value === 'Gemini' && !profile.geminiKey.value) {
+        profile.geminiKey.error = true
+        MESSAGE_STORE.show('message.GeminiError', 'button', '/profile')
         return false
       }
 

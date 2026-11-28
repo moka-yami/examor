@@ -1,6 +1,6 @@
 <template>
   <v-container>
-    <v-card class="pa-5 border" elevation="0"> Dashboard </v-card>
+    <v-card class="pa-5 border" elevation="0">{{ $t('menus.dashboard') }}</v-card>
   </v-container>
 </template>
 
